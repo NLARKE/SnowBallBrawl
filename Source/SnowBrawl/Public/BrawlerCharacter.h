@@ -5,6 +5,9 @@
 #include "BrawlerCharacter.generated.h"
 
 class UStaticMeshComponent;
+class UMaterialInterface;
+class ASnowMaskManager;
+class AIceFloor;
 
 UCLASS()
 class SNOWBRAWL_API ABrawlerCharacter : public ACharacter
@@ -17,88 +20,159 @@ public:
 	virtual void Tick(float DeltaTime) override;
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 
-	// ဆီးနှင်းလုံးကို သေးသွားစေတဲ့ function (တခြား class ကနေလည်း ခေါ်လို့ရအောင် public)
+	// ဆီးနှင်းလုံးကို သေးသွားစေတဲ့ function
 	UFUNCTION(BlueprintCallable, Category = "Snowball")
 	void ShrinkBall(float Amount);
 
-	// လက်ရှိ ဆီးနှင်းလုံး အရွယ်ကို ပြန်ပေးတဲ့ function (အမှတ်ပေးဖို့ နောက်ပိုင်း သုံးမယ်)
+	// လက်ရှိ ဆီးနှင်းလုံး အရွယ်ကို ပြန်ပေးတဲ့ function
 	UFUNCTION(BlueprintPure, Category = "Snowball")
 	float GetBallSize() const { return BallSize; }
+
+	// 新雪 item など: လက်ရှိ ဆီးနှင်းလုံး အရွယ် တိုးစေခြင်း
+	UFUNCTION(BlueprintCallable, Category = "Snowball")
+	void GrowBallBy(float Amount);
+
+	// つらら item: နောက်တစ်ကြိမ် ပစ်လျှင် つらら ဖြစ်စေခြင်း
+	UFUNCTION(BlueprintCallable, Category = "Throw")
+	void ArmNextThrowAsIcicle(bool bEnable = true) { bNextThrowIcicle = bEnable; }
+
+	// ပစ်လိုက်သော ဆီးနှင်းလုံး ထိမှန်သည့်အခါ knockback နှင့် shrink ထည့်ခြင်း
+	void ApplySnowballHit(const FVector& KnockbackVelocity);
 
 protected:
 	virtual void BeginPlay() override;
 
-	// ကစားသမားရဲ့ ကိုယ်ထည် (အဝိုင်းလေး)
 	UPROPERTY(VisibleAnywhere, Category = "Brawler")
 	UStaticMeshComponent* BodyMesh;
 
-	// ရှေ့က တွန်းလှိမ့်နေတဲ့ ဆီးနှင်းလုံး
 	UPROPERTY(VisibleAnywhere, Category = "Snowball")
 	UStaticMeshComponent* RollBall;
 
-	// ---------- ဆီးနှင်းလုံး Setting များ ----------
+	// 着地点の目印 (A ボタン 長押し中に前にのびる)
+	UPROPERTY(VisibleAnywhere, Category = "Throw")
+	UStaticMeshComponent* AimMarkerMesh;
 
-	// စတင်ချိန် အရွယ် (1.0 = အချင်း 100cm)
+	// ---------- ဆီးနှင်းလုံး Setting များ ----------
 	UPROPERTY(EditAnywhere, Category = "Snowball")
 	float StartBallSize = 0.5f;
 
-	// အကြီးဆုံး အရွယ်
 	UPROPERTY(EditAnywhere, Category = "Snowball")
 	float MaxBallSize = 3.0f;
 
-	// 1cm ရွှေ့တိုင်း ကြီးလာမယ့် ပမာဏ (0.0005 → 1000cm ရွှေ့ရင် 0.5 တိုး)
 	UPROPERTY(EditAnywhere, Category = "Snowball")
 	float GrowthPerCm = 0.0005f;
 
-	// ဆီးနှင်းလုံး ကြီးလာတာနဲ့အမျှ ဘယ်လောက်နှေးမလဲ (0 = မနှေး)
+	UPROPERTY(EditAnywhere, Category = "Snowball")
+	float GrowthPerArea = 0.00001f;
+
 	UPROPERTY(EditAnywhere, Category = "Snowball")
 	float SlowFactor = 0.3f;
 
-	// ဆီးနှင်းမြေ ဟုတ်မဟုတ် ခွဲခြားမယ့် Tag နာမည်
 	UPROPERTY(EditAnywhere, Category = "Snowball")
 	FName SnowTag = TEXT("Snow");
 
-	// true ဆိုရင် Snow Tag ရှိတဲ့ မြေပေါ်မှာပဲ ကြီးမယ်၊ false ဆိုရင် ဘယ်မြေမှာမဆို ကြီးမယ်
 	UPROPERTY(EditAnywhere, Category = "Snowball")
 	bool bRequireSnowTag = true;
 
-	// တိုက်ခံရတဲ့အခါ ဆီးနှင်းလုံး သေးသွားမယ့် ပမာဏ
 	UPROPERTY(EditAnywhere, Category = "Snowball")
 	float PushShrinkAmount = 0.15f;
 
-	// ဆက်တိုက် သေးမသွားအောင် စောင့်ချိန် (စက္ကန့်)
 	UPROPERTY(EditAnywhere, Category = "Snowball")
 	float ShrinkCooldown = 0.5f;
 
 	// ---------- ရွှေ့လျားမှု / တွန်းထုတ်မှု Setting များ ----------
-
-	// ပုံမှန် ရွှေ့မြန်နှုန်း (ဆီးနှင်းလုံး အသေးဆုံးအချိန်)
 	UPROPERTY(EditAnywhere, Category = "Move")
 	float BaseSpeed = 600.f;
 
-	// တွန်းထုတ်မှု အခြေခံ အားအရှိန်
+	UPROPERTY(EditAnywhere, Category = "Push")
+	bool bEnableBodyPush = false;
+
 	UPROPERTY(EditAnywhere, Category = "Push")
 	float PushBase = 500.f;
 
-	// ပြေးဝင်တိုက်တဲ့ အရှိန်ပေါ်မူတည်ပြီး ထပ်တိုးမယ့် အား
 	UPROPERTY(EditAnywhere, Category = "Push")
 	float PushVelocityScale = 1.5f;
 
-	// ဒီအမြင့်ထက် ကျသွားရင် Start ကို ပြန်ရောက်မယ်
 	UPROPERTY(EditAnywhere, Category = "Respawn")
-	float FallZ = -1500.f;
+	float FallZ = -800.f;
+
+	// ---------- 投擲 (A ボタン 長押し→離す) ----------
+	// ပစ်ပြီးနောက် ကိုင်ထားသော ဆီးနှင်းလုံး ကုန်ပြီး 初期サイズ (小) ပြန်ဖြစ်စေမလား
+	UPROPERTY(EditAnywhere, Category = "Throw")
+	bool bResetBallToStartOnThrow = true;
+
+	UPROPERTY(EditAnywhere, Category = "Throw")
+	float ThrowCost = 0.4f;
+
+	// 仕様書: 小 900 / 特大 400 (size ကြီးလေ max range တိုလေ)
+	UPROPERTY(EditAnywhere, Category = "Throw")
+	float ThrowRangeAtMinSize = 900.f;
+
+	UPROPERTY(EditAnywhere, Category = "Throw")
+	float ThrowRangeAtMaxSize = 400.f;
+
+	// 仕様書: 溜め時間 (最大) 1.0 秒
+	UPROPERTY(EditAnywhere, Category = "Throw")
+	float MaxChargeTime = 1.0f;
+
+	UPROPERTY(EditAnywhere, Category = "Throw")
+	float ThrowFlightTime = 0.8f;
+
+	UPROPERTY(EditAnywhere, Category = "Throw")
+	float ThrowArcHeight = 350.f;
+
+	UPROPERTY(EditAnywhere, Category = "Throw")
+	float ThrowCooldown = 0.3f;
+
+	UPROPERTY(EditAnywhere, Category = "Throw")
+	float BreakRadiusBase = 80.f;
+
+	UPROPERTY(EditAnywhere, Category = "Throw")
+	float BreakRadiusPerSize = 60.f;
+
+	UPROPERTY(EditAnywhere, Category = "Throw")
+	UMaterialInterface* ProjectileMaterial = nullptr;
+
+	// ---------- 重さで割れる (仕様書: 止まっていると 1.5 倍、特大で約3秒で穴) ----------
+	UPROPERTY(EditAnywhere, Category = "Heavy")
+	float HeavyBallSize = 1.5f;
+
+	UPROPERTY(EditAnywhere, Category = "Heavy")
+	float HeavyCrackSeconds = 3.0f;
+
+	UPROPERTY(EditAnywhere, Category = "Heavy")
+	float StationaryDamageMultiplier = 1.5f;
 
 private:
-	FVector StartLocation;    // စတင်တဲ့နေရာ (Respawn အတွက်)
-	FVector LastLocation;     // ပြီးခဲ့တဲ့ frame က နေရာ (ရွှေ့ခဲ့တဲ့ အကွာအဝေး တွက်ဖို့)
-	float BallSize;           // လက်ရှိ ဆီးနှင်းလုံး အရွယ်
-	float LastShrinkTime;     // နောက်ဆုံး သေးသွားခဲ့တဲ့ အချိန်
+	FVector StartLocation;
+	FVector LastLocation;
+	FVector LastBallLocation;
+	float BallSize = 0.5f;
+	float LastShrinkTime = -100.f;
+	float LastThrowTime = -100.f;
 
-	// Gamepad stick အတွက် (Axis input)
+	// A ボタン 長押し 状態
+	bool bIsChargingThrow = false;
+	float CurrentChargeTime = 0.f;
+	bool bNextThrowIcicle = false;
+
+	UPROPERTY()
+	ASnowMaskManager* SnowManager = nullptr;
+
+	UPROPERTY()
+	AIceFloor* IceFloor = nullptr;
+
 	void MoveForward(float Value) { AddMovementInput(FVector::ForwardVector, Value); }
 	void MoveRight(float Value) { AddMovementInput(FVector::RightVector, Value); }
 
-	void UpdateRolling(float DeltaTime);   // လှိမ့်တာ၊ ကြီးတာ တွက်တဲ့ function
-	void UpdateBallTransform();            // ဆီးနှင်းလုံး အရွယ်/နေရာ update လုပ်တဲ့ function
-	void HandlePush();                     // တိုက်တွန်းမှု စစ်တဲ့ function
+	float GetCurrentMaxThrowRange() const;
+	FVector ComputeAimTargetLocation() const;
+	void UpdateAimMarker();
+	void StartChargingThrow();
+	void ReleaseAndThrow();
+
+	void UpdateRolling(float DeltaTime);
+	void UpdateBallTransform();
+	void HandlePush();
+	void ApplyHeavyWeight(float DeltaTime);
 };
