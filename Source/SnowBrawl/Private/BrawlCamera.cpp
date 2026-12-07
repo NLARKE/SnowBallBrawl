@@ -74,6 +74,9 @@ void ABrawlCamera::Tick(float DeltaTime)
 	{
 		SetActorLocation(FMath::VInterpTo(GetActorLocation(), IdealLocation, DeltaTime, FollowSpeed));
 	}
+
+	Camera->SetProjectionMode(ECameraProjectionMode::Orthographic);
+	Camera->SetOrthoWidth(2500.f);   // ဒီတန်ဖိုးကို ညှိပါ
 }
 
 float ABrawlCamera::ResolveAspectRatio() const

@@ -33,11 +33,11 @@ protected:
 
 	// true ဆိုလျှင် 仕様書 အတိုင်း FixedLocation / FixedRotation တွင် ငြိမ်နေမည်
 	UPROPERTY(EditAnywhere, Category = "Camera|Mode")
-	bool bFixedCamera = false;
+	bool bFixedCamera = true;
 
 	// bFixedCamera == true ဖြစ်သည့်အခါ သုံးမည့် နေရာနှင့် ထောင့် (真上視点 = Pitch -90.f)
 	UPROPERTY(EditAnywhere, Category = "Camera|Mode", meta = (EditCondition = "bFixedCamera"))
-	FVector FixedLocation = FVector(0.f, 0.f, 2200.f);
+	FVector FixedLocation = FVector(0.f, 0.f, 1800.f);
 
 	UPROPERTY(EditAnywhere, Category = "Camera|Mode", meta = (EditCondition = "bFixedCamera"))
 	FRotator FixedRotation = FRotator(-90.f, 0.f, 0.f);

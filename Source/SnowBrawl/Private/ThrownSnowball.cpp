@@ -5,8 +5,9 @@
 #include "Engine/Engine.h"
 #include "EngineUtils.h"
 #include "UObject/ConstructorHelpers.h"
-#include "IceFloor.h"
 #include "BrawlerCharacter.h"
+#include "IceFloorManager.h"
+#include "IceCell.h"
 
 AThrownSnowball::AThrownSnowball()
 {
@@ -26,19 +27,18 @@ AThrownSnowball::AThrownSnowball()
 
 void AThrownSnowball::Init(const FVector& InStart, const FVector& InTarget, float InFlightTime,
 	float InArcHeight, float InScale, float InBreakRadius,
-	AIceFloor* InFloor, UMaterialInterface* InMaterial)
+	class AIceFloor* InFloor, UMaterialInterface* InMaterial)
 {
 	Start = InStart;
 	Target = InTarget;
 	FlightTime = FMath::Max(0.1f, InFlightTime);
 	ArcHeight = InArcHeight;
-	BreakRadius = BreakRadius;
-	Floor = InFloor;
+	BreakRadius = InBreakRadius;
 	Elapsed = 0.f;
 	bInitialized = true;
 
-	// အရွယ်အစားအလိုက် ပုံသေ knockback နှင့် crack stage ကိုလည်း သင့်တင့်စွာ ညှိပေးမည်
 	KnockbackForce = FMath::Clamp(InScale * 900.f, 450.f, 2200.f);
+
 	if (InScale >= 2.0f)
 	{
 		MissCrackStages = 3;
@@ -53,11 +53,20 @@ void AThrownSnowball::Init(const FVector& InStart, const FVector& InTarget, floa
 	}
 
 	Mesh->SetWorldScale3D(FVector(InScale));
+
 	if (InMaterial)
 	{
 		Mesh->SetMaterial(0, InMaterial);
 	}
+
 	SetActorLocation(Start);
+
+	// IceFloorManager ရှာမယ်
+	for (TActorIterator<AIceFloorManager> It(GetWorld()); It; ++It)
+	{
+		FloorManager = *It;
+		break;
+	}
 }
 
 void AThrownSnowball::ConfigureThrowSpec(ABrawlerCharacter* InOwner, int32 InMissCrackStages,
@@ -73,22 +82,15 @@ void AThrownSnowball::ConfigureThrowSpec(ABrawlerCharacter* InOwner, int32 InMis
 bool AThrownSnowball::CheckAndApplyCharacterHit(const FVector& CurrentPos)
 {
 	UWorld* World = GetWorld();
-	if (!World)
-	{
-		return false;
-	}
+	if (!World) return false;
 
 	const float EffectiveRadius = HitCheckRadius * Mesh->GetComponentScale().GetMax();
 
 	for (TActorIterator<ABrawlerCharacter> It(World); It; ++It)
 	{
 		ABrawlerCharacter* Candidate = *It;
-		if (!Candidate || Candidate == Thrower)
-		{
-			continue;
-		}
+		if (!Candidate || Candidate == Thrower) continue;
 
-		// အမြင့်ပိုင်း ပျံသန်းနေချိန် (Z ခြားနားချက် များလွန်းလျှင်) မထိစေရန် စစ်မည်
 		const FVector CandLoc = Candidate->GetActorLocation();
 		const float Dist2D = FVector::Dist2D(CurrentPos, CandLoc);
 		const float DistZ = FMath::Abs(CurrentPos.Z - CandLoc.Z);
@@ -99,11 +101,7 @@ bool AThrownSnowball::CheckAndApplyCharacterHit(const FVector& CurrentPos)
 			PushDir.Z = 0.f;
 			if (!PushDir.Normalize())
 			{
-				PushDir = GetActorForwardVector().GetSafeNormal2D();
-				if (PushDir.IsNearlyZero())
-				{
-					PushDir = FVector::ForwardVector;
-				}
+				PushDir = FVector::ForwardVector;
 			}
 
 			const float FinalPush = bIsIcicle ? (KnockbackForce * 1.5f) : KnockbackForce;
@@ -111,16 +109,14 @@ bool AThrownSnowball::CheckAndApplyCharacterHit(const FVector& CurrentPos)
 
 			if (GEngine)
 			{
-				GEngine->AddOnScreenDebugMessage(
-					-1, 1.5f, FColor::Green,
-					bIsIcicle ? TEXT("ICICLE HIT! BIG KNOCKBACK!") : TEXT("SNOWBALL HIT! KNOCKBACK!"));
+				GEngine->AddOnScreenDebugMessage(-1, 1.5f, FColor::Green,
+					bIsIcicle ? TEXT("ICICLE HIT!") : TEXT("SNOWBALL HIT!"));
 			}
 
 			Destroy();
 			return true;
 		}
 	}
-
 	return false;
 }
 
@@ -128,14 +124,9 @@ void AThrownSnowball::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 
-	if (!bInitialized)
-	{
-		return;
-	}
+	if (!bInitialized) return;
 
 	Elapsed += DeltaTime;
-
-	// A = 0 (စတင်) -> 1 (ကျသွား)
 	const float A = FMath::Clamp(Elapsed / FlightTime, 0.f, 1.f);
 
 	// Parabolic arc
@@ -143,34 +134,28 @@ void AThrownSnowball::Tick(float DeltaTime)
 	Pos.Z += ArcHeight * 4.f * A * (1.f - A);
 	SetActorLocation(Pos);
 
-	// ပျံသန်းနေစဉ် PC ကို ထိမှန်လျှင် knockback ပေးပြီး ဆီးနှင်းလုံး ကွဲကြေမည်
+	// PC ကို ထိမှန်ရင်
 	if (CheckAndApplyCharacterHit(Pos))
 	{
 		return;
 	}
 
-	// ကျသွားပြီ -> PC မထိဘဲ မြေပြင်ကျလျှင် 氷マス の Crack Stage ကို တိုးမည်
+	// ကျသွားပြီ
 	if (A >= 1.f)
 	{
-		int32 AffectedCount = 0;
-		if (Floor)
+		if (FloorManager)
 		{
-			if (bIsIcicle)
+			if (AIceCell* Cell = FloorManager->GetCellAtWorldLocation(Target))
 			{
-				// つらら 外れて 氷 に落ちると 一発で穴 (Stage 3)
-				AffectedCount = Floor->AddCrackStageAt(Target, 3, bCanBreakHoleOnMiss);
-			}
-			else
-			{
-				AffectedCount = Floor->AddCrackStageAt(Target, MissCrackStages, bCanBreakHoleOnMiss);
+				float Damage = bIsIcicle ? 3.0f : (float)MissCrackStages;
+				Cell->ApplyDamage(Damage);
 			}
 		}
 
 		if (GEngine)
 		{
-			GEngine->AddOnScreenDebugMessage(
-				-1, 1.5f, FColor::Yellow,
-				FString::Printf(TEXT("CRACK! (%d tiles, +%d stage)"), AffectedCount, bIsIcicle ? 3 : MissCrackStages));
+			GEngine->AddOnScreenDebugMessage(-1, 1.5f, FColor::Yellow,
+				FString::Printf(TEXT("CRACK! (+%.0f)"), bIsIcicle ? 3.f : (float)MissCrackStages));
 		}
 
 		Destroy();
