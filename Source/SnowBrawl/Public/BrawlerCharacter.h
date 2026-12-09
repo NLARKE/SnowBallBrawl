@@ -10,6 +10,7 @@ class ASnowMaskManager;
 class AIceFloor;
 class AIceFloorManager;
 class AIceCell;
+class UHUDWidget;
 
 UCLASS()
 class SNOWBRAWL_API ABrawlerCharacter : public ACharacter
@@ -18,7 +19,6 @@ class SNOWBRAWL_API ABrawlerCharacter : public ACharacter
 
 public:
 	ABrawlerCharacter();
-
 	virtual void Tick(float DeltaTime) override;
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 
@@ -35,6 +35,17 @@ public:
 	void ArmNextThrowAsIcicle(bool bEnable = true) { bNextThrowIcicle = bEnable; }
 
 	void ApplySnowballHit(const FVector& KnockbackVelocity);
+
+	// Player 2 က ခေါ်နိုင်အောင် public
+	void StartChargingThrow();
+	void ReleaseAndThrow();
+	void UpdateAimMarker();
+
+	bool bIsChargingThrow = false;
+	float CurrentChargeTime = 0.f;
+
+	UPROPERTY(EditAnywhere, Category = "Throw")
+	float MaxChargeTime = 1.0f;
 
 protected:
 	virtual void BeginPlay() override;
@@ -56,7 +67,7 @@ protected:
 	float MaxBallSize = 3.0f;
 
 	UPROPERTY(EditAnywhere, Category = "Snowball")
-	float GrowthPerCm = 0.0015f;          // ပိုကြီးလာအောင် တန်ဖိုး မြှင့်ထားတယ်
+	float GrowthPerCm = 0.0015f;
 
 	UPROPERTY(EditAnywhere, Category = "Snowball")
 	float GrowthPerArea = 0.00001f;
@@ -88,9 +99,6 @@ protected:
 	float ThrowRangeAtMaxSize = 400.f;
 
 	UPROPERTY(EditAnywhere, Category = "Throw")
-	float MaxChargeTime = 1.0f;
-
-	UPROPERTY(EditAnywhere, Category = "Throw")
 	float ThrowFlightTime = 0.8f;
 
 	UPROPERTY(EditAnywhere, Category = "Throw")
@@ -108,7 +116,7 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "Throw")
 	UMaterialInterface* ProjectileMaterial = nullptr;
 
-	// ---------- Heavy Weight (ရေခဲကွဲ) ----------
+	// ---------- Heavy Weight ----------
 	UPROPERTY(EditAnywhere, Category = "Heavy")
 	float HeavyBallSize = 1.2f;
 
@@ -126,12 +134,13 @@ private:
 	FVector LastLocation;
 	FVector LastBallLocation;
 
+	void CheckFallAndRespawn(float DeltaTime);
+	void StartFalling();
+	void DoRespawn();
+
 	float BallSize = 0.5f;
 	float LastShrinkTime = -100.f;
 	float LastThrowTime = -100.f;
-
-	bool bIsChargingThrow = false;
-	float CurrentChargeTime = 0.f;
 	bool bNextThrowIcicle = false;
 
 	UPROPERTY()
@@ -145,10 +154,27 @@ private:
 
 	float GetCurrentMaxThrowRange() const;
 	FVector ComputeAimTargetLocation() const;
-	void UpdateAimMarker();
-	void StartChargingThrow();
-	void ReleaseAndThrow();
 	void UpdateRolling(float DeltaTime);
 	void UpdateBallTransform();
 	void ApplyHeavyWeight(float DeltaTime);
+
+	UPROPERTY()
+	UHUDWidget* HUDWidgetInstance = nullptr;
+
+	UPROPERTY(EditAnywhere, Category = "UI")
+	TSubclassOf<UHUDWidget> HUDWidgetClass;
+
+	// ---------- Fall & Respawn ----------
+	UPROPERTY(EditAnywhere, Category = "Respawn")
+	float FallZ = -500.f;
+
+	UPROPERTY(EditAnywhere, Category = "Respawn")
+	float RespawnDelay = 1.5f;
+
+	UPROPERTY(EditAnywhere, Category = "Respawn")
+	float FallGravityScale = 2.5f;
+
+	bool bIsFalling = false;
+	float FallStartTime = 0.f;
+	FVector RespawnLocation;
 };
