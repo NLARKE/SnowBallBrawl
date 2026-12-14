@@ -12,15 +12,45 @@ class SNOWBRAWL_API UHUDWidget : public UUserWidget
 	GENERATED_BODY()
 
 public:
-	// နှင်းလုံး Size ပြတဲ့ Function
 	UFUNCTION(BlueprintCallable, Category = "HUD")
-	void UpdateSnowballSize(float Size);
+	void UpdateBallSize(float Size);
+
+	UFUNCTION(BlueprintCallable, Category = "HUD")
+	void UpdateTimer(float RemainingSeconds);
+
+	UFUNCTION(BlueprintCallable, Category = "HUD")
+	void UpdateCountdown(int32 Seconds);
+
+	UFUNCTION(BlueprintCallable, Category = "HUD")
+	void HideCountdown();
+
+	UFUNCTION(BlueprintCallable, Category = "HUD")
+	void UpdateFallCount(int32 PlayerIndex, int32 Falls);
+
+	UFUNCTION(BlueprintCallable, Category = "HUD")
+	void ShowResult(const FString& ResultText);
+
+	UFUNCTION(BlueprintCallable, Category = "HUD")
+	void HideResult();
 
 protected:
-	// Widget Blueprint ထဲက TextBlock နဲ့ နာမည်တူရမယ်
-	UPROPERTY(meta = (BindWidget))
-	UTextBlock* Txt_SnowballSize;
+	virtual void NativeConstruct() override;
 
 	UPROPERTY(meta = (BindWidgetOptional))
-	UTextBlock* Txt_Hint;
+	UTextBlock* BallSizeText;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	UTextBlock* TimerText;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	UTextBlock* CountdownText;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	UTextBlock* FallCountP1Text;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	UTextBlock* FallCountP2Text;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	UTextBlock* ResultTextBlock;
 };

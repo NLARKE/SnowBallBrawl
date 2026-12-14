@@ -57,6 +57,7 @@ void ABrawlCamera::Tick(float DeltaTime)
 		return;
 	}
 
+	// Dynamic follow
 	SetActorRotation(FRotator(CameraPitch, 0.f, 0.f));
 
 	FVector IdealLocation;
@@ -75,8 +76,9 @@ void ABrawlCamera::Tick(float DeltaTime)
 		SetActorLocation(FMath::VInterpTo(GetActorLocation(), IdealLocation, DeltaTime, FollowSpeed));
 	}
 
-	Camera->SetProjectionMode(ECameraProjectionMode::Orthographic);
-	Camera->SetOrthoWidth(2500.f);   // ဒီတန်ဖိုးကို ညှိပါ
+	// Orthographic မသုံးတော့ဘူး — Perspective နဲ့ Distance ညှိမယ်
+	Camera->SetProjectionMode(ECameraProjectionMode::Perspective);
+	Camera->SetFieldOfView(FieldOfView);
 }
 
 float ABrawlCamera::ResolveAspectRatio() const
