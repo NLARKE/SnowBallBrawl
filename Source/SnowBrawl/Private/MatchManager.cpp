@@ -18,7 +18,6 @@ void AMatchManager::BeginPlay()
 void AMatchManager::StartMatch()
 {
 	FallCounts.Empty();
-
 	for (TActorIterator<ABrawlerCharacter> It(GetWorld()); It; ++It)
 	{
 		FallCounts.Add(*It, 0);
@@ -49,13 +48,6 @@ void AMatchManager::Tick(float DeltaTime)
 	{
 		CountdownTime -= DeltaTime;
 
-		/*if (GEngine)
-		{
-			const int32 Sec = FMath::CeilToInt(CountdownTime);
-			GEngine->AddOnScreenDebugMessage(10, 0.1f, FColor::Yellow,
-				FString::Printf(TEXT("START IN: %d"), FMath::Max(0, Sec)));
-		}*/
-
 		if (CountdownTime <= 0.f)
 		{
 			SetMatchState(EMatchState::Playing);
@@ -70,11 +62,6 @@ void AMatchManager::Tick(float DeltaTime)
 					}
 				}
 			}
-
-			/*if (GEngine)
-			{
-				GEngine->AddOnScreenDebugMessage(10, 2.f, FColor::Green, TEXT("FIGHT!"));
-			}*/
 		}
 		return;
 	}
@@ -82,13 +69,6 @@ void AMatchManager::Tick(float DeltaTime)
 	if (MatchState == EMatchState::Playing)
 	{
 		RemainingTime -= DeltaTime;
-
-		/*if (GEngine)
-		{
-			const int32 Sec = FMath::Max(0, FMath::CeilToInt(RemainingTime));
-			GEngine->AddOnScreenDebugMessage(11, 0.1f, FColor::Cyan,
-				FString::Printf(TEXT("TIME: %d"), Sec));
-		}*/
 
 		if (RemainingTime <= 0.f)
 		{
@@ -99,21 +79,21 @@ void AMatchManager::Tick(float DeltaTime)
 
 void AMatchManager::NotifyPlayerFell(AActor* Player)
 {
-	if (MatchState != EMatchState::Playing || !Player) return;
+	if (MatchState != EMatchState::Playing || !Player)
+	{
+		return;
+	}
 
 	int32& Count = FallCounts.FindOrAdd(Player);
 	Count++;
-
-	/*if (GEngine)
-	{
-		GEngine->AddOnScreenDebugMessage(-1, 1.5f, FColor::Orange,
-			FString::Printf(TEXT("%s fell! (Total: %d)"), *Player->GetName(), Count));
-	}*/
 }
 
 void AMatchManager::FinishMatch()
 {
-	if (MatchState == EMatchState::Finished) return;
+	if (MatchState == EMatchState::Finished)
+	{
+		return;
+	}
 
 	SetMatchState(EMatchState::Finished);
 
@@ -147,7 +127,6 @@ void AMatchManager::FinishMatch()
 	// ကျနည်းသူ ရှာ
 	AActor* Winner = nullptr;
 	int32 BestFalls = 999999;
-
 	for (const auto& Pair : FinalCounts)
 	{
 		if (Pair.Value < BestFalls)
@@ -156,28 +135,6 @@ void AMatchManager::FinishMatch()
 			Winner = Pair.Key;
 		}
 	}
-
-	/*if (GEngine)
-	{
-		GEngine->ClearOnScreenDebugMessages();
-
-		for (const auto& Pair : FinalCounts)
-		{
-			GEngine->AddOnScreenDebugMessage(-1, 15.f, FColor::White,
-				FString::Printf(TEXT("%s : %d falls"), *Pair.Key->GetName(), Pair.Value));
-		}
-
-		if (Winner)
-		{
-			GEngine->AddOnScreenDebugMessage(20, 15.f, FColor::Green,
-				FString::Printf(TEXT("WINNER: %s  (Falls: %d)"),
-					*Winner->GetName(), BestFalls));
-		}
-		else
-		{
-			GEngine->AddOnScreenDebugMessage(20, 15.f, FColor::Yellow, TEXT("DRAW!"));
-		}
-	}*/
 
 	UE_LOG(LogTemp, Warning, TEXT("===== MATCH RESULT ====="));
 	for (const auto& Pair : FinalCounts)

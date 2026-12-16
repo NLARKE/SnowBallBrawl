@@ -26,7 +26,7 @@ void AIceCell::BeginPlay()
 
 void AIceCell::ApplyDamage(float Amount)
 {
-	// အပေါက် ဖြစ်ပြီးသား ဆိုရင် ဘာမှ မလုပ်ဘူး
+	/*// အပေါက် ဖြစ်ပြီးသား ဆိုရင် ဘာမှ မလုပ်ဘူး
 	if (CurrentCrackLevel == ECrackLevel::Hole)
 	{
 		return;
@@ -61,7 +61,9 @@ void AIceCell::ApplyDamage(float Amount)
 	}
 
 	// Visual ပြောင်း
-	UpdateVisual();
+	UpdateVisual();*/
+
+	return;
 }
 
 void AIceCell::UpdateVisual()

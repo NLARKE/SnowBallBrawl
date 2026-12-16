@@ -143,7 +143,7 @@ void AThrownSnowball::Tick(float DeltaTime)
 	// ကျသွားပြီ
 	if (A >= 1.f)
 	{
-		if (FloorManager)
+		/*if (FloorManager)
 		{
 			if (AIceCell* Cell = FloorManager->GetCellAtWorldLocation(Target))
 			{
@@ -156,7 +156,7 @@ void AThrownSnowball::Tick(float DeltaTime)
 		{
 			GEngine->AddOnScreenDebugMessage(-1, 1.5f, FColor::Yellow,
 				FString::Printf(TEXT("CRACK! (+%.0f)"), bIsIcicle ? 3.f : (float)MissCrackStages));
-		}
+		}*/
 
 		Destroy();
 	}

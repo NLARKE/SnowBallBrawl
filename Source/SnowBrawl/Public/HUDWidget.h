@@ -53,4 +53,10 @@ protected:
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	UTextBlock* ResultTextBlock;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	UTextBlock* FallCountP3Text;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	UTextBlock* FallCountP4Text;
 };

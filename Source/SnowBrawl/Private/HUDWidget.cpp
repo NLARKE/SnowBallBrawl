@@ -65,15 +65,13 @@ void UHUDWidget::HideCountdown()
 void UHUDWidget::UpdateFallCount(int32 PlayerIndex, int32 Falls)
 {
 	if (PlayerIndex == 0 && FallCountP1Text)
-	{
-		FallCountP1Text->SetText(FText::FromString(
-			FString::Printf(TEXT("P1 Falls: %d"), Falls)));
-	}
+		FallCountP1Text->SetText(FText::FromString(FString::Printf(TEXT("P1 Falls: %d"), Falls)));
 	else if (PlayerIndex == 1 && FallCountP2Text)
-	{
-		FallCountP2Text->SetText(FText::FromString(
-			FString::Printf(TEXT("P2 Falls: %d"), Falls)));
-	}
+		FallCountP2Text->SetText(FText::FromString(FString::Printf(TEXT("P2 Falls: %d"), Falls)));
+	else if (PlayerIndex == 2 && FallCountP3Text)
+		FallCountP3Text->SetText(FText::FromString(FString::Printf(TEXT("P3 Falls: %d"), Falls)));
+	else if (PlayerIndex == 3 && FallCountP4Text)
+		FallCountP4Text->SetText(FText::FromString(FString::Printf(TEXT("P4 Falls: %d"), Falls)));
 }
 
 void UHUDWidget::ShowResult(const FString& ResultText)

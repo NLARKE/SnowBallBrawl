@@ -143,6 +143,10 @@ private:
 	float LastThrowTime = -100.f;
 	bool bNextThrowIcicle = false;
 
+	bool bHasSetSpawnLocation = false;
+
+	float SpawnProtectTime = 0.f;
+
 	UPROPERTY()
 	ASnowMaskManager* SnowManager = nullptr;
 
