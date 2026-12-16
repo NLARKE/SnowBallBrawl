@@ -4,6 +4,8 @@
 #include "GameFramework/Actor.h"
 #include "MatchManager.generated.h"
 
+class ABrawlerCharacter;
+
 UENUM(BlueprintType)
 enum class EMatchState : uint8
 {
@@ -37,7 +39,7 @@ public:
 	float GetRemainingTime() const { return RemainingTime; }
 
 	UFUNCTION(BlueprintPure, Category = "Match")
-	float GetCountdownTime() const { return CountdownTime; }
+	float GetCountdownTime() const { return CountdownTime - StartDisplayDuration; }
 
 	UFUNCTION(BlueprintPure, Category = "Match")
 	int32 GetFallCount(AActor* Player) const;
@@ -45,11 +47,21 @@ public:
 protected:
 	virtual void BeginPlay() override;
 
+	// Title Screen က ရွေးလိုက်တဲ့ player အရေအတွက်အတိုင်း ပြင်ဆင်
+	void SetupPlayers();
+
+	// Character အသစ် spawn လုပ်ဖို့ class (မထည့်ရင် level ထဲက character ရဲ့ class ကို သုံး)
+	UPROPERTY(EditAnywhere, Category = "Match")
+	TSubclassOf<ABrawlerCharacter> BrawlerClass;
+
 	UPROPERTY(EditAnywhere, Category = "Match")
 	float MatchDuration = 90.f;
 
 	UPROPERTY(EditAnywhere, Category = "Match")
 	float CountdownDuration = 3.f;
+
+	UPROPERTY(EditAnywhere, Category = "Match")
+	float StartDisplayDuration = 1.f;
 
 	UPROPERTY(VisibleAnywhere, Category = "Match")
 	EMatchState MatchState = EMatchState::Waiting;

@@ -1,21 +1,60 @@
 #include "HUDWidget.h"
+#include "Blueprint/WidgetTree.h"
+#include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
+#include "Components/Image.h"
 #include "Components/TextBlock.h"
+#include "Engine/Texture2D.h"
+#include "UObject/ConstructorHelpers.h"
+
+UHUDWidget::UHUDWidget(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer)
+{
+	static ConstructorHelpers::FObjectFinder<UTexture2D> Start(
+		TEXT("/Game/Textures/T_Start.T_Start"));
+	StartTexture = Start.Object;
+}
 
 void UHUDWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
 
-	// စစချင်း ဖျောက်ထား
+	// スタート ပုံကို C++ နဲ့ screen အလယ်မှာ ထည့်
+	UCanvasPanel* Root = Cast<UCanvasPanel>(WidgetTree->RootWidget);
+	if (Root && StartTexture && !StartImage)
+	{
+		StartImage = WidgetTree->ConstructWidget<UImage>();
+		StartImage->SetBrushFromTexture(StartTexture);
+
+		UCanvasPanelSlot* ImageSlot = Root->AddChildToCanvas(StartImage);
+		ImageSlot->SetAnchors(FAnchors(0.5f, 0.5f));
+		ImageSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+		ImageSlot->SetPosition(FVector2D::ZeroVector);
+		ImageSlot->SetSize(FVector2D(573.f, 321.f)); // 191x107 x 3
+	}
+
+	// 3, 2, 1 ကို အကြီးနဲ့ အလယ်မှာ
 	if (CountdownText)
 	{
-		CountdownText->SetVisibility(ESlateVisibility::Collapsed);
-		CountdownText->SetText(FText::GetEmpty());
+		FSlateFontInfo Font = CountdownText->GetFont();
+		Font.Size = 160;
+		Font.OutlineSettings.OutlineSize = 8;
+		Font.OutlineSettings.OutlineColor = FLinearColor(0.01f, 0.05f, 0.3f);
+		CountdownText->SetFont(Font);
+		CountdownText->SetColorAndOpacity(FSlateColor(FLinearColor::White));
+		CountdownText->SetJustification(ETextJustify::Center);
+
+		if (UCanvasPanelSlot* TextSlot = Cast<UCanvasPanelSlot>(CountdownText->Slot))
+		{
+			TextSlot->SetAnchors(FAnchors(0.5f, 0.5f));
+			TextSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+			TextSlot->SetPosition(FVector2D::ZeroVector);
+			TextSlot->SetAutoSize(true);
+		}
 	}
-	if (ResultTextBlock)
-	{
-		ResultTextBlock->SetVisibility(ESlateVisibility::Collapsed);
-		ResultTextBlock->SetText(FText::GetEmpty());
-	}
+
+	HideCountdown();
+	HideResult();
 }
 
 void UHUDWidget::UpdateBallSize(float Size)
@@ -39,17 +78,17 @@ void UHUDWidget::UpdateTimer(float RemainingSeconds)
 
 void UHUDWidget::UpdateCountdown(int32 Seconds)
 {
-	if (!CountdownText) return;
-
-	if (Seconds > 0)
+	// Seconds > 0 : ဂဏန်း,  0 : スタート ပုံ
+	if (CountdownText)
 	{
-		CountdownText->SetVisibility(ESlateVisibility::Visible);
-		CountdownText->SetText(FText::FromString(FString::Printf(TEXT("%d"), Seconds)));
+		CountdownText->SetVisibility(Seconds > 0
+			? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+		CountdownText->SetText(FText::AsNumber(Seconds));
 	}
-	else
+	if (StartImage)
 	{
-		CountdownText->SetVisibility(ESlateVisibility::Visible);
-		CountdownText->SetText(FText::FromString(TEXT("FIGHT!")));
+		StartImage->SetVisibility(Seconds > 0
+			? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 	}
 }
 
@@ -58,20 +97,16 @@ void UHUDWidget::HideCountdown()
 	if (CountdownText)
 	{
 		CountdownText->SetVisibility(ESlateVisibility::Collapsed);
-		CountdownText->SetText(FText::GetEmpty());
+	}
+	if (StartImage)
+	{
+		StartImage->SetVisibility(ESlateVisibility::Collapsed);
 	}
 }
 
 void UHUDWidget::UpdateFallCount(int32 PlayerIndex, int32 Falls)
 {
-	if (PlayerIndex == 0 && FallCountP1Text)
-		FallCountP1Text->SetText(FText::FromString(FString::Printf(TEXT("P1 Falls: %d"), Falls)));
-	else if (PlayerIndex == 1 && FallCountP2Text)
-		FallCountP2Text->SetText(FText::FromString(FString::Printf(TEXT("P2 Falls: %d"), Falls)));
-	else if (PlayerIndex == 2 && FallCountP3Text)
-		FallCountP3Text->SetText(FText::FromString(FString::Printf(TEXT("P3 Falls: %d"), Falls)));
-	else if (PlayerIndex == 3 && FallCountP4Text)
-		FallCountP4Text->SetText(FText::FromString(FString::Printf(TEXT("P4 Falls: %d"), Falls)));
+	// Fall count ပိတ်ထား — ဗလာထားလို့ရ
 }
 
 void UHUDWidget::ShowResult(const FString& ResultText)
@@ -89,5 +124,14 @@ void UHUDWidget::HideResult()
 	{
 		ResultTextBlock->SetVisibility(ESlateVisibility::Collapsed);
 		ResultTextBlock->SetText(FText::GetEmpty());
+	}
+}
+
+void UHUDWidget::UpdateCastleSnow(float Stored, float MaxStored)
+{
+	if (CastleSnowText)
+	{
+		CastleSnowText->SetText(FText::FromString(
+			FString::Printf(TEXT("Castle: %.1f / %.1f"), Stored, MaxStored)));
 	}
 }

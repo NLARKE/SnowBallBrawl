@@ -4,7 +4,9 @@
 #include "Blueprint/UserWidget.h"
 #include "HUDWidget.generated.h"
 
+class UImage;
 class UTextBlock;
+class UTexture2D;
 
 UCLASS()
 class SNOWBRAWL_API UHUDWidget : public UUserWidget
@@ -12,6 +14,8 @@ class SNOWBRAWL_API UHUDWidget : public UUserWidget
 	GENERATED_BODY()
 
 public:
+	UHUDWidget(const FObjectInitializer& ObjectInitializer);
+
 	UFUNCTION(BlueprintCallable, Category = "HUD")
 	void UpdateBallSize(float Size);
 
@@ -33,6 +37,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "HUD")
 	void HideResult();
 
+	UFUNCTION(BlueprintCallable, Category = "HUD")
+	void UpdateCastleSnow(float Stored, float MaxStored);
+
 protected:
 	virtual void NativeConstruct() override;
 
@@ -52,11 +59,21 @@ protected:
 	UTextBlock* FallCountP2Text;
 
 	UPROPERTY(meta = (BindWidgetOptional))
-	UTextBlock* ResultTextBlock;
-
-	UPROPERTY(meta = (BindWidgetOptional))
 	UTextBlock* FallCountP3Text;
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	UTextBlock* FallCountP4Text;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	UTextBlock* ResultTextBlock;
+
+	// Blueprint မှာ နာမည်တူ TextBlock ထည့်ပါ (မထည့်ရင် BallSizeText သုံးမယ်)
+	UPROPERTY(meta = (BindWidgetOptional))
+	UTextBlock* CastleSnowText;
+
+	UPROPERTY()
+	UTexture2D* StartTexture;
+
+	UPROPERTY()
+	UImage* StartImage;
 };

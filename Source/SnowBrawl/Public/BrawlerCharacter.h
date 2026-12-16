@@ -2,15 +2,21 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
+#include "InputCoreTypes.h"
 #include "BrawlerCharacter.generated.h"
 
 class UStaticMeshComponent;
 class UMaterialInterface;
 class ASnowMaskManager;
-class AIceFloor;
 class AIceFloorManager;
 class AIceCell;
 class UHUDWidget;
+class APlayerCastle;
+
+struct FBrawlerKeys
+{
+	FKey Up, Down, Left, Right, Throw, AltThrow, Castle;
+};
 
 UCLASS()
 class SNOWBRAWL_API ABrawlerCharacter : public ACharacter
@@ -19,6 +25,7 @@ class SNOWBRAWL_API ABrawlerCharacter : public ACharacter
 
 public:
 	ABrawlerCharacter();
+
 	virtual void Tick(float DeltaTime) override;
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 
@@ -36,16 +43,21 @@ public:
 
 	void ApplySnowballHit(const FVector& KnockbackVelocity);
 
-	// Player 2 က ခေါ်နိုင်အောင် public
 	void StartChargingThrow();
 	void ReleaseAndThrow();
 	void UpdateAimMarker();
 
 	bool bIsChargingThrow = false;
+	bool bInCastleMode = false;
 	float CurrentChargeTime = 0.f;
 
 	UPROPERTY(EditAnywhere, Category = "Throw")
 	float MaxChargeTime = 1.0f;
+
+	bool CanAct() const;
+	void ControlPlayer(APlayerController* Keyboard, const FBrawlerKeys& Keys, float DeltaTime);
+
+	int32 GetPlayerSlotIndex() const;
 
 protected:
 	virtual void BeginPlay() override;
@@ -59,7 +71,6 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "Throw")
 	UStaticMeshComponent* AimMarkerMesh;
 
-	// ---------- Snowball ----------
 	UPROPERTY(EditAnywhere, Category = "Snowball")
 	float StartBallSize = 0.5f;
 
@@ -70,9 +81,6 @@ protected:
 	float GrowthPerCm = 0.0015f;
 
 	UPROPERTY(EditAnywhere, Category = "Snowball")
-	float GrowthPerArea = 0.00001f;
-
-	UPROPERTY(EditAnywhere, Category = "Snowball")
 	float SlowFactor = 0.3f;
 
 	UPROPERTY(EditAnywhere, Category = "Snowball")
@@ -81,11 +89,9 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "Snowball")
 	float ShrinkCooldown = 0.5f;
 
-	// ---------- Move ----------
 	UPROPERTY(EditAnywhere, Category = "Move")
 	float BaseSpeed = 600.f;
 
-	// ---------- Throw ----------
 	UPROPERTY(EditAnywhere, Category = "Throw")
 	bool bResetBallToStartOnThrow = true;
 
@@ -93,16 +99,16 @@ protected:
 	float ThrowCost = 0.4f;
 
 	UPROPERTY(EditAnywhere, Category = "Throw")
-	float ThrowRangeAtMinSize = 900.f;
+	float ThrowRangeAtMinSize = 2500.f;
 
 	UPROPERTY(EditAnywhere, Category = "Throw")
-	float ThrowRangeAtMaxSize = 400.f;
+	float ThrowRangeAtMaxSize = 2500.f;
 
 	UPROPERTY(EditAnywhere, Category = "Throw")
 	float ThrowFlightTime = 0.8f;
 
 	UPROPERTY(EditAnywhere, Category = "Throw")
-	float ThrowArcHeight = 350.f;
+	float ThrowArcHeight = 600.f;
 
 	UPROPERTY(EditAnywhere, Category = "Throw")
 	float ThrowCooldown = 0.3f;
@@ -116,59 +122,9 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "Throw")
 	UMaterialInterface* ProjectileMaterial = nullptr;
 
-	// ---------- Heavy Weight ----------
-	UPROPERTY(EditAnywhere, Category = "Heavy")
-	float HeavyBallSize = 1.2f;
-
-	UPROPERTY(EditAnywhere, Category = "Heavy")
-	float HeavyCrackSeconds = 2.5f;
-
-	UPROPERTY(EditAnywhere, Category = "Heavy")
-	float StationaryDamageMultiplier = 1.5f;
-
-	UPROPERTY(EditAnywhere, Category = "Heavy")
-	float DamagePerSecondWhenHeavy = 0.8f;
-
-private:
-	FVector StartLocation;
-	FVector LastLocation;
-	FVector LastBallLocation;
-
-	void CheckFallAndRespawn(float DeltaTime);
-	void StartFalling();
-	void DoRespawn();
-
-	float BallSize = 0.5f;
-	float LastShrinkTime = -100.f;
-	float LastThrowTime = -100.f;
-	bool bNextThrowIcicle = false;
-
-	bool bHasSetSpawnLocation = false;
-
-	float SpawnProtectTime = 0.f;
-
-	UPROPERTY()
-	ASnowMaskManager* SnowManager = nullptr;
-
-	UPROPERTY()
-	AIceFloorManager* FloorManager = nullptr;
-
-	void MoveForward(float Value);
-	void MoveRight(float Value);
-
-	float GetCurrentMaxThrowRange() const;
-	FVector ComputeAimTargetLocation() const;
-	void UpdateRolling(float DeltaTime);
-	void UpdateBallTransform();
-	void ApplyHeavyWeight(float DeltaTime);
-
-	UPROPERTY()
-	UHUDWidget* HUDWidgetInstance = nullptr;
-
 	UPROPERTY(EditAnywhere, Category = "UI")
 	TSubclassOf<UHUDWidget> HUDWidgetClass;
 
-	// ---------- Fall & Respawn ----------
 	UPROPERTY(EditAnywhere, Category = "Respawn")
 	float FallZ = -500.f;
 
@@ -178,7 +134,54 @@ private:
 	UPROPERTY(EditAnywhere, Category = "Respawn")
 	float FallGravityScale = 2.5f;
 
-	bool bIsFalling = false;
-	float FallStartTime = 0.f;
+	UPROPERTY(EditAnywhere, Category = "Castle")
+	float DepositAmountPerSecond = 1.5f;
+
+	UPROPERTY(EditAnywhere, Category = "Castle")
+	float CastleFireCost = 2.f;
+
+private:
+	FVector StartLocation;
+	FVector LastLocation;
+	FVector LastBallLocation;
 	FVector RespawnLocation;
+
+	float BallSize = 0.5f;
+	float LastShrinkTime = -100.f;
+	float LastThrowTime = -100.f;
+	float SpawnProtectTime = 0.f;
+	float FallStartTime = 0.f;
+
+	bool bNextThrowIcicle = false;
+	bool bHasSetSpawnLocation = false;
+	bool bIsFalling = false;
+
+	UPROPERTY()
+	AIceFloorManager* FloorManager = nullptr;
+
+	UPROPERTY()
+	UHUDWidget* HUDWidgetInstance = nullptr;
+
+	UPROPERTY()
+	APlayerCastle* MyCastle = nullptr;
+
+	UPROPERTY()
+	APlayerCastle* CurrentCastleInZone = nullptr;
+
+	void MoveForward(float Value);
+	void MoveRight(float Value);
+	void UpdateRolling(float DeltaTime);
+	void UpdateBallTransform();
+	void ApplyHeavyWeight(float DeltaTime);
+	void CheckFallAndRespawn(float DeltaTime);
+	void StartFalling();
+	void DoRespawn();
+
+	float GetCurrentMaxThrowRange() const;
+	FVector ComputeAimTargetLocation() const;
+
+	void TryAutoDeposit();
+	void TryEnterCastleMode();
+	void ExitCastleMode();
+	void FireFromCastle();
 };

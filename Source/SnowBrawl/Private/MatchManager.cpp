@@ -2,7 +2,12 @@
 #include "BrawlerCharacter.h"
 #include "EngineUtils.h"
 #include "Engine/Engine.h"
+#include "Engine/PlayerStartPIE.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/GameModeBase.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerStart.h"
+#include "Kismet/GameplayStatics.h"
 
 AMatchManager::AMatchManager()
 {
@@ -12,30 +17,128 @@ AMatchManager::AMatchManager()
 void AMatchManager::BeginPlay()
 {
 	Super::BeginPlay();
+	SetupPlayers();		// StartMatch မတိုင်ခင် player တွေ အရင်ပြင်
 	StartMatch();
+}
+
+void AMatchManager::SetupPlayers()
+{
+	AGameModeBase* GM = GetWorld()->GetAuthGameMode();
+	if (!GM) return;
+
+	const int32 Count = FMath::Clamp(
+		UGameplayStatics::GetIntOption(GM->OptionsString, TEXT("Players"), 2), 2, 4);
+
+	// ၁) အရင် match က ပိုနေတဲ့ local player တွေ ဖယ်
+	for (int32 i = UGameplayStatics::GetNumPlayerControllers(this) - 1; i >= Count; --i)
+	{
+		if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, i))
+		{
+			UGameplayStatics::RemovePlayer(PC, true);
+		}
+	}
+
+	// ၂) လိုနေတဲ့ local player တွေ ဖန်တီး
+	for (int32 i = UGameplayStatics::GetNumPlayerControllers(this); i < Count; ++i)
+	{
+		UGameplayStatics::CreatePlayer(this, -1, true);
+	}
+
+	// ၃) PlayerStart တွေကို Tag (P1, P2, P3, P4) အလိုက် စီ
+	TArray<APlayerStart*> Starts;
+	for (TActorIterator<APlayerStart> It(GetWorld()); It; ++It)
+	{
+		if (!It->IsA<APlayerStartPIE>())
+		{
+			Starts.Add(*It);
+		}
+	}
+	Starts.Sort([](const APlayerStart& A, const APlayerStart& B)
+		{
+			return A.PlayerStartTag.LexicalLess(B.PlayerStartTag);
+		});
+	if (Starts.Num() < Count)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Need %d PlayerStarts, found %d"), Count, Starts.Num());
+	}
+
+	// ၄) ရှိပြီးသား character တွေ စု
+	TArray<ABrawlerCharacter*> Free;
+	TSubclassOf<ABrawlerCharacter> SpawnClass = BrawlerClass;
+	for (TActorIterator<ABrawlerCharacter> It(GetWorld()); It; ++It)
+	{
+		if (!SpawnClass) SpawnClass = It->GetClass();
+		if (!Cast<APlayerController>(It->GetController()))
+		{
+			Free.Add(*It);
+		}
+	}
+	if (!SpawnClass) SpawnClass = ABrawlerCharacter::StaticClass();
+
+	// ၅) Player တစ်ယောက်ချင်းကို character တစ်ကောင်စီ ပေး
+	for (int32 i = 0; i < Count; ++i)
+	{
+		APlayerController* PC = UGameplayStatics::GetPlayerController(this, i);
+		if (!PC) continue;
+
+		FTransform SpawnTransform(GetActorLocation() + FVector(0.f, i * 200.f, 200.f));
+		if (Starts.IsValidIndex(i))
+		{
+			SpawnTransform = Starts[i]->GetActorTransform();
+		}
+
+		ABrawlerCharacter* Character = Cast<ABrawlerCharacter>(PC->GetPawn());
+		if (!Character)
+		{
+			if (Free.Num() > 0)
+			{
+				Character = Free[0];
+				Free.RemoveAt(0);
+			}
+			else
+			{
+				FActorSpawnParameters Params;
+				Params.SpawnCollisionHandlingOverride =
+					ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+				Character = GetWorld()->SpawnActor<ABrawlerCharacter>(SpawnClass, SpawnTransform, Params);
+			}
+
+			if (!Character) continue;
+
+			APawn* OldPawn = PC->GetPawn();
+			PC->Possess(Character);
+			if (OldPawn && OldPawn != Character)
+			{
+				OldPawn->Destroy();
+			}
+		}
+
+		Character->SetActorLocationAndRotation(SpawnTransform.GetLocation(), SpawnTransform.GetRotation(),
+			false, nullptr, ETeleportType::TeleportPhysics);
+	}
+
+	// ၆) မသုံးတဲ့ character တွေ ဖျက်
+	for (ABrawlerCharacter* Extra : Free)
+	{
+		Extra->Destroy();
+	}
 }
 
 void AMatchManager::StartMatch()
 {
 	FallCounts.Empty();
-	for (TActorIterator<ABrawlerCharacter> It(GetWorld()); It; ++It)
-	{
-		FallCounts.Add(*It, 0);
-	}
-
-	CountdownTime = CountdownDuration;
+	CountdownTime = CountdownDuration + StartDisplayDuration;
 	RemainingTime = MatchDuration;
 	SetMatchState(EMatchState::Countdown);
 
 	// ကစားသမားတွေ ရပ်ထား
 	for (TActorIterator<ABrawlerCharacter> It(GetWorld()); It; ++It)
 	{
-		if (ABrawlerCharacter* C = *It)
+		// ဖျက်ဖို့ စောင့်နေတဲ့ actor တွေကို iterator က ကျော်သွားပါတယ်
+		FallCounts.Add(*It, 0);
+		if (UCharacterMovementComponent* CMC = It->GetCharacterMovement())
 		{
-			if (UCharacterMovementComponent* CMC = C->GetCharacterMovement())
-			{
-				CMC->DisableMovement();
-			}
+			CMC->DisableMovement();
 		}
 	}
 }
@@ -54,12 +157,9 @@ void AMatchManager::Tick(float DeltaTime)
 
 			for (TActorIterator<ABrawlerCharacter> It(GetWorld()); It; ++It)
 			{
-				if (ABrawlerCharacter* C = *It)
+				if (UCharacterMovementComponent* CMC = It->GetCharacterMovement())
 				{
-					if (UCharacterMovementComponent* CMC = C->GetCharacterMovement())
-					{
-						CMC->SetMovementMode(MOVE_Walking);
-					}
+					CMC->SetMovementMode(MOVE_Walking);
 				}
 			}
 		}
@@ -84,8 +184,7 @@ void AMatchManager::NotifyPlayerFell(AActor* Player)
 		return;
 	}
 
-	int32& Count = FallCounts.FindOrAdd(Player);
-	Count++;
+	FallCounts.FindOrAdd(Player)++;
 }
 
 void AMatchManager::FinishMatch()
@@ -97,51 +196,40 @@ void AMatchManager::FinishMatch()
 
 	SetMatchState(EMatchState::Finished);
 
-	// လှုပ်ရှားမှု ရပ်
-	for (TActorIterator<ABrawlerCharacter> It(GetWorld()); It; ++It)
-	{
-		if (ABrawlerCharacter* C = *It)
-		{
-			if (UCharacterMovementComponent* CMC = C->GetCharacterMovement())
-			{
-				CMC->DisableMovement();
-			}
-		}
-	}
-
-	// Fall Count ပြန်စု
-	TMap<AActor*, int32> FinalCounts;
-	for (TActorIterator<ABrawlerCharacter> It(GetWorld()); It; ++It)
-	{
-		ABrawlerCharacter* C = *It;
-		if (!C) continue;
-
-		int32 Count = 0;
-		if (const int32* Found = FallCounts.Find(C))
-		{
-			Count = *Found;
-		}
-		FinalCounts.Add(C, Count);
-	}
-
-	// ကျနည်းသူ ရှာ
 	AActor* Winner = nullptr;
-	int32 BestFalls = 999999;
-	for (const auto& Pair : FinalCounts)
-	{
-		if (Pair.Value < BestFalls)
-		{
-			BestFalls = Pair.Value;
-			Winner = Pair.Key;
-		}
-	}
+	int32 BestFalls = MAX_int32;
+	bool bDraw = false;
 
 	UE_LOG(LogTemp, Warning, TEXT("===== MATCH RESULT ====="));
-	for (const auto& Pair : FinalCounts)
+	for (TActorIterator<ABrawlerCharacter> It(GetWorld()); It; ++It)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("%s : %d falls"), *Pair.Key->GetName(), Pair.Value);
+		// လှုပ်ရှားမှု ရပ်
+		if (UCharacterMovementComponent* CMC = It->GetCharacterMovement())
+		{
+			CMC->DisableMovement();
+		}
+
+		const int32 Count = GetFallCount(*It);
+		UE_LOG(LogTemp, Warning, TEXT("%s : %d falls"), *It->GetName(), Count);
+
+		// ကျနည်းသူ ရှာ
+		if (Count < BestFalls)
+		{
+			BestFalls = Count;
+			Winner = *It;
+			bDraw = false;
+		}
+		else if (Count == BestFalls)
+		{
+			bDraw = true;
+		}
 	}
-	if (Winner)
+
+	if (bDraw)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("DRAW (Falls: %d)"), BestFalls);
+	}
+	else if (Winner)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("WINNER: %s (Falls: %d)"), *Winner->GetName(), BestFalls);
 	}
