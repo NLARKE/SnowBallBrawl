@@ -11,6 +11,12 @@ class ASnowMaskManager;
 class AIceFloorManager;
 class AIceCell;
 class UHUDWidget;
+
+class UMaterialInstanceDynamic;
+class UTexture2D;
+
+enum class EPenguinPose : uint8 { Idle, Push, Throw, Knockback, Fall };
+
 class APlayerCastle;
 
 struct FBrawlerKeys
@@ -58,6 +64,9 @@ public:
 	void ControlPlayer(APlayerController* Keyboard, const FBrawlerKeys& Keys, float DeltaTime);
 
 	int32 GetPlayerSlotIndex() const;
+
+	void SetupSprite(int32 Slot);
+	void UpdateSprite();
 
 protected:
 	virtual void BeginPlay() override;
@@ -140,6 +149,36 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "Castle")
 	float CastleFireCost = 2.f;
 
+	UPROPERTY(VisibleAnywhere, Category = "Sprite")
+	UStaticMeshComponent* SpriteMesh;
+
+	UPROPERTY(EditAnywhere, Category = "Sprite")
+	UMaterialInterface* SpriteMaterial = nullptr;
+
+	UPROPERTY(EditAnywhere, Category = "Sprite")
+	float PenguinScale = 1.6f;
+
+	UPROPERTY(EditAnywhere, Category = "Sprite")
+	float SpriteHeight = 150.f;
+
+	UPROPERTY(EditAnywhere, Category = "Sprite")
+	float SpriteYaw = 0.f;
+
+	UPROPERTY(EditAnywhere, Category = "Sprite")
+	float SpritePitch = 0.f;
+
+	UPROPERTY(EditAnywhere, Category = "Sprite")
+	bool bFaceCamera = true;
+
+	UPROPERTY(EditAnywhere, Category = "Sprite")
+	bool bPushArtFacesRight = true;
+
+	UPROPERTY(EditAnywhere, Category = "Sprite")
+	float ThrowPoseTime = 0.4f;
+
+	UPROPERTY(EditAnywhere, Category = "Sprite")
+	float KnockbackPoseTime = 0.6f;
+
 private:
 	FVector StartLocation;
 	FVector LastLocation;
@@ -184,4 +223,17 @@ private:
 	void TryEnterCastleMode();
 	void ExitCastleMode();
 	void FireFromCastle();
+
+	UPROPERTY()
+	UMaterialInstanceDynamic* SpriteMID = nullptr;
+
+	UPROPERTY()
+	TArray<UTexture2D*> PoseTextures;
+
+	bool bSpriteReady = false;
+	bool bSpriteTried = false;
+	bool bSpriteFlip = false;
+	float ThrowPoseUntil = 0.f;
+	float KnockbackPoseUntil = 0.f;
+	EPenguinPose CurrentPose = EPenguinPose::Idle;
 };

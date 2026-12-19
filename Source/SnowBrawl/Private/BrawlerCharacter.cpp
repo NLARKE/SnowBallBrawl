@@ -38,6 +38,19 @@ ABrawlerCharacter::ABrawlerCharacter()
 	AimMarkerMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	AimMarkerMesh->SetVisibility(false);
 
+	SpriteMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("SpriteMesh"));
+	SpriteMesh->SetupAttachment(GetRootComponent());
+	SpriteMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	SpriteMesh->SetCastShadow(false);
+	SpriteMesh->SetVisibility(false);
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> PlaneAsset(
+		TEXT("/Engine/BasicShapes/Plane.Plane"));
+	if (PlaneAsset.Succeeded())
+	{
+		SpriteMesh->SetStaticMesh(PlaneAsset.Object);
+	}
+
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereAsset(
 		TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	if (SphereAsset.Succeeded())
@@ -230,6 +243,8 @@ void ABrawlerCharacter::ReleaseAndThrow()
 	const float Now = GetWorld()->GetTimeSeconds();
 	LastThrowTime = Now;
 
+	ThrowPoseUntil = Now + ThrowPoseTime;
+
 	const FVector Target = ComputeAimTargetLocation();
 	const float BallRadius = 50.f * BallSize;
 	const FVector StartPos = RollBall->GetComponentLocation() + FVector(0.f, 0.f, BallRadius + 30.f);
@@ -285,6 +300,9 @@ void ABrawlerCharacter::GrowBallBy(float Amount)
 void ABrawlerCharacter::ApplySnowballHit(const FVector& KnockbackVelocity)
 {
 	if (bInCastleMode) return;
+
+	KnockbackPoseUntil = GetWorld()->GetTimeSeconds() + KnockbackPoseTime;
+
 	LaunchCharacter(KnockbackVelocity, true, false);
 	ShrinkBall(PushShrinkAmount);
 }
@@ -410,9 +428,21 @@ void ABrawlerCharacter::TryAutoDeposit()
 	for (TActorIterator<APlayerCastle> It(GetWorld()); It; ++It)
 	{
 		APlayerCastle* Castle = *It;
-		if (!Castle) continue;
-		if (Castle->OwnerPlayerIndex != MyIndex) continue;
-		if (!Castle->IsPlayerInZone(this)) continue;
+		if (!Castle || !Castle->IsPlayerInZone(this)) continue;
+
+		if (Castle->OwnerPlayerIndex != MyIndex)
+		{
+			// တခြားသူ့ ရဲတိုက် — ထည့်လို့ မရ
+			if (GEngine)
+			{
+				GEngine->AddOnScreenDebugMessage(
+					20 + MyIndex, 0.5f, FColor::Orange,
+					FString::Printf(TEXT("P%d: Not your castle! (P%d's castle)"),
+						MyIndex + 1, Castle->OwnerPlayerIndex + 1));
+			}
+			continue;
+		}
+
 		Found = Castle;
 		break;
 	}
@@ -499,6 +529,8 @@ void ABrawlerCharacter::FireFromCastle()
 
 	const FVector StartPos = MyCastle->GetActorLocation() + FVector(0.f, 0.f, 200.f);
 	const FVector Target = ComputeAimTargetLocation();
+
+	ThrowPoseUntil = GetWorld()->GetTimeSeconds() + ThrowPoseTime;
 
 	AThrownSnowball* Thrown = GetWorld()->SpawnActor<AThrownSnowball>(
 		AThrownSnowball::StaticClass(), StartPos, FRotator::ZeroRotator);

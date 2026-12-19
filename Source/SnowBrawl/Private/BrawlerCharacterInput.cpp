@@ -168,6 +168,8 @@ void ABrawlerCharacter::Tick(float DeltaTime)
 	ApplyHeavyWeight(DeltaTime);
 	CheckFallAndRespawn(DeltaTime);
 
+	UpdateSprite();
+
 	// ========== 4) HUD ==========
 	if (!HUDWidgetInstance) return;
 
